@@ -1,9 +1,9 @@
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
-import { db } from "@/db";
-import { getCurrentUser, getUserById } from "@/lib/user/user.utils";
-import { Invitation } from "@/lib/types";
 import { Prisma } from "@prisma/client";
+import { headers } from "next/headers";
+import { db } from "@/db";
+import { auth } from "@/lib/auth";
+import { Invitation } from "@/lib/types";
+import { getCurrentUser, getUserById } from "@/lib/user/user.utils";
 
 export const isAdminInOrg = async () => {
   try {

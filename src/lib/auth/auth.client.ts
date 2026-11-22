@@ -1,22 +1,22 @@
-import { createAuthClient } from "better-auth/react";
+import { inboxClient } from "@byo-oss/notifications/client";
+import { Role } from "@prisma/client";
 import { createAuthClient as createAuthServer } from "better-auth/client";
 import {
-  twoFactorClient,
   adminClient,
   inferAdditionalFields,
-  organizationClient,
   inferOrgAdditionalFields,
+  organizationClient,
+  twoFactorClient,
 } from "better-auth/client/plugins";
-import { ac, MEMBER, ADMIN, USER, SUPER_ADMIN } from "../user/user.service";
-import { Role } from "@prisma/client";
+import { createAuthClient } from "better-auth/react";
 import { auth } from "@/lib/auth";
 import {
-  dc,
-  owner,
   admin as adm,
+  dc,
   member,
+  owner,
 } from "../organization/organization.service";
-import { inboxClient } from "@byo-oss/notifications/client";
+import { ADMIN, ac, MEMBER, SUPER_ADMIN, USER } from "../user/user.service";
 
 // Access role from server in the client
 export const authClient = createAuthClient({
@@ -39,6 +39,9 @@ export const authClient = createAuthClient({
       },
     }),
     organizationClient({
+      dynamicAccessControl: {
+        enabled: true,
+      },
       requireEmailVerificationOnInvitation: true,
       ac: dc,
       roles: {

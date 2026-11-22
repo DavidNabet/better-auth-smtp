@@ -1,8 +1,8 @@
-import { Middleware } from "./chain";
-import { NextResponse } from "next/server";
 import { betterFetch } from "@better-fetch/fetch";
-import { Session } from "@/lib/auth";
 import { getSessionCookie } from "better-auth/cookies";
+import { NextResponse } from "next/server";
+import { Session } from "@/lib/auth";
+import { Middleware } from "./chain";
 import { attachSessionHeaders, getValidatedSession } from "./session";
 
 export const authMiddleware: Middleware = async (req, _event, next) => {

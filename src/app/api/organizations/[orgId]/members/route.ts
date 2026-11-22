@@ -1,7 +1,7 @@
-import { db } from "@/db";
-import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { auth } from "@/lib/auth";
 
 // TODO: Mettre en place un check d'autorization du role et pas que de la session
 export async function GET(

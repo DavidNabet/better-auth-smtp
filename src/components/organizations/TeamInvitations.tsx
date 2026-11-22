@@ -1,6 +1,8 @@
 "use client";
 
-import { Mail, Trash2, Loader2, X, RefreshCw, UserPlus } from "lucide-react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { Loader2, Mail, RefreshCw, Trash2, UserPlus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   Suspense,
   useActionState,
@@ -10,17 +12,15 @@ import {
   useRef,
   useState,
 } from "react";
+import { toast } from "sonner";
+import { ErrorMessages } from "@/app/_components/ErrorMessages";
+import LoadingIcon from "@/app/_components/LoadingIcon";
+import {
+  createToastCallbacks,
+  withCallbacks,
+} from "@/app/_components/ServerActionToast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { ErrorMessages } from "@/app/_components/ErrorMessages";
-import {
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
-  EmptyMedia,
-} from "@/components/ui/empty";
 import {
   Card,
   CardContent,
@@ -28,42 +28,38 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import {
   DropdownMenu,
-  DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
   Select,
-  SelectTrigger,
-  SelectValue,
   SelectContent,
   SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
-import { DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth/auth.client";
-import { cn, capitalize, formatDate } from "@/lib/utils";
-import {
-  createToastCallbacks,
-  withCallbacks,
-} from "@/app/_components/ServerActionToast";
 import {
   addTeamMemberAction,
   inviteMember,
 } from "@/lib/organization/organization.action";
-
-import { toast } from "sonner";
+import type { Invitation, User } from "@/lib/types";
+import { capitalize, cn, formatDate } from "@/lib/utils";
 import { Checkbox } from "../ui/checkbox";
 import InviteDialog from "./InviteDialog";
-import type { Invitation, User } from "@/lib/types";
-import {
-  useVirtualizer,
-  VirtualItem,
-  Virtualizer,
-} from "@tanstack/react-virtual";
-import LoadingIcon from "@/app/_components/LoadingIcon";
-import { useRouter } from "next/navigation";
+
 // import { useMutation, useQueryClient } from "@tanstack/react-query";
 // import { queryKeys } from "@/lib/query/keys";
 // import type { Invitation as Invite } from "@prisma/client";
@@ -118,7 +114,7 @@ export default function TeamInvitations({
     const res = await fetch(
       `/api/organizations/${organizationId}/invitations?${params}`,
       {
-        next: { tags: [`invitations`] },
+        // next: { tags: [`invitations`] },
         signal,
       },
     );
@@ -136,8 +132,11 @@ export default function TeamInvitations({
     getScrollElement: () => invitesRef.current,
     estimateSize: () => 80,
     overscan: 6,
-    directDomUpdates: true,
+    gap: 16,
+    useFlushSync: false,
   });
+
+  const containerHeight = Math.min(virtualizer.getTotalSize(), 400);
 
   useEffect(() => {
     if (!organizationId) return;
@@ -158,8 +157,8 @@ export default function TeamInvitations({
         nextCursorRef.current = nextCursor;
         setTotal(total);
         setHasMore(!!nextCursor);
-      } catch (error: any) {
-        if (error.name === "AbortError") {
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
           console.log("Fetch des invitations annulé (composant démonté)");
           return;
         }
@@ -191,7 +190,7 @@ export default function TeamInvitations({
     } finally {
       setLoading(false);
     }
-  }, [organizationId, loading, hasMore, fetchInvitations]);
+  }, [loading, hasMore]);
 
   const pendingInvitations = invitations.filter((i) => i.status === "pending");
 
@@ -247,19 +246,17 @@ export default function TeamInvitations({
   };
 
   return (
-    <div className="relative">
-      <Card className="w-full shadow-xs h-full">
-        <CardHeader>
-          <div className="flex flex-col flex-wrap gap-3 md:flex-row md:items-start md:justify-between">
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <CardTitle>Invitations</CardTitle>
-              <CardDescription>
-                {pendingInvitations.length} pending,{" "}
-                {acceptedInvitations.length} accepted,{" "}
-                {canceledInvitations.length} cancelled
-              </CardDescription>
-            </div>
-            {/* <Button
+    <Card className="w-full shadow-xs h-full">
+      <CardHeader>
+        <div className="flex flex-col flex-wrap gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <CardTitle>Invitations</CardTitle>
+            <CardDescription>
+              {pendingInvitations.length} pending, {acceptedInvitations.length}{" "}
+              accepted, {canceledInvitations.length} cancelled
+            </CardDescription>
+          </div>
+          {/* <Button
               variant="outline"
               type="button"
               size="icon"
@@ -267,64 +264,84 @@ export default function TeamInvitations({
             >
               <RefreshCw className="size-4" />
             </Button> */}
-            <InviteDialog title="Create Invitation" btnText="Invite Member">
-              {organizationId && (
-                <CreateInvitation
-                  organizationId={organizationId}
-                  onSuccess={refreshInvitations}
-                  isTeamMember={false}
-                />
-              )}
-            </InviteDialog>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {total === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Mail className="size-6" />
-                </EmptyMedia>
-                <EmptyTitle>No Invitations found</EmptyTitle>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <>
+          <InviteDialog title="Create Invitation" btnText="Invite Member">
+            {organizationId && (
+              <CreateInvitation
+                organizationId={organizationId}
+                onSuccess={refreshInvitations}
+                isTeamMember={false}
+              />
+            )}
+          </InviteDialog>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {total === 0 ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Mail className="size-6" />
+              </EmptyMedia>
+              <EmptyTitle>No Invitations found</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <>
+            <div
+              ref={invitesRef}
+              className="overflow-auto"
+              style={{ height: containerHeight }}
+            >
               <div
-                ref={invitesRef}
-                className="flex flex-col gap-4 border rounded-md"
-                onScroll={virtualizer.measure}
+                style={{
+                  height: virtualizer.getTotalSize(),
+                  position: "relative",
+                  width: "100%",
+                }}
               >
-                {virtualizer.getVirtualItems().map((virtualRow) => (
-                  <InvitationRow
-                    key={invitations[virtualRow.index].id}
-                    invitation={invitations[virtualRow.index]}
-                    getStatusVariant={getStatusVariant}
-                    getStatusColor={getStatusColor}
-                    onCancel={handleCancel}
-                  />
-                ))}
+                {virtualizer.getVirtualItems().map((virtualRow) => {
+                  const invitation = invitations[virtualRow.index];
+                  return (
+                    <div
+                      key={virtualRow.key}
+                      ref={virtualizer.measureElement}
+                      data-index={virtualRow.index}
+                      style={{
+                        position: "absolute",
+                        transform: `translateY(${virtualRow.start}px)`,
+                        width: "100%",
+                      }}
+                    >
+                      <InvitationRow
+                        invitation={invitation}
+                        getStatusVariant={getStatusVariant}
+                        getStatusColor={getStatusColor}
+                        onCancel={handleCancel}
+                      />
+                    </div>
+                  );
+                })}
               </div>
+            </div>
 
-              {hasMore && (
-                <div className="flex justify-center p-4">
-                  <Button
-                    variant="outline"
-                    onClick={loadMore}
-                    disabled={loading}
-                    className="w-full max-w-xs"
-                  >
-                    {loading
-                      ? "Loading"
-                      : `Load more (${total - invitations.length})`}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+            {hasMore && (
+              <div className="flex justify-center p-4">
+                <Button
+                  variant="outline"
+                  onClick={loadMore}
+                  disabled={loading}
+                  className="w-full max-w-xs"
+                >
+                  {loading
+                    ? "Loading"
+                    : `Load more (${total - invitations.length})`}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -342,7 +359,7 @@ function InvitationRow({
   onCancel: (i: Invitation) => void;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-card p-4">
+    <div className="flex flex-col gap-3 border rounded-lg bg-card p-4">
       <div className="flex items-start justify-between gap-4">
         <div className={`flex min-w-0 flex-1 flex-col gap-2`}>
           <div className="flex flex-wrap items-center gap-2">
@@ -479,7 +496,7 @@ export function CreateInvitation({
   const [inviteState, inviteAction, invitePending] = useInviteMember();
   const [memberState, memberAction, memberPending] = useAddTeamMember();
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     const res = await fetch(
       `/api/organizations/${organizationId}/available-users`,
       { cache: "no-cache" },
@@ -489,15 +506,31 @@ export function CreateInvitation({
       users: User[];
       total: number;
     }>;
-  };
+  }, [organizationId]);
 
-  const fetcher = customFetch ?? fetchUsers;
+  const fetcher = useCallback(
+    () => (customFetch ?? fetchUsers)(),
+    [customFetch, fetchUsers],
+  );
 
   useEffect(() => {
     if (!organizationId) return;
-    fetcher().then(({ users: initial }) => {
-      setUsers(initial);
-    });
+    let cancelled = false;
+    fetcher()
+      .then(({ users: initial }) => {
+        if (!cancelled) {
+          setUsers(initial);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error("Error fetching available users: ", error);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [organizationId, fetcher]);
 
   if (isTeamMember) {

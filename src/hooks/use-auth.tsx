@@ -1,36 +1,37 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
-  useEffect,
-  useState,
   createContext,
   ReactNode,
   useContext,
+  useEffect,
   useRef,
+  useState,
 } from "react";
-import { authClient } from "@/lib/auth/auth.client";
-import { useRouter } from "next/navigation";
 // import { Session } from "@/lib/auth";
 // import {
 //   hasClientPermission,
 //   RoleType,
 // } from "@/lib/permissions/permissions.utils";
 import { auth, Member } from "@/lib/auth";
+import { authClient } from "@/lib/auth/auth.client";
 
 type SessionServer = typeof auth.$Infer.Session & {
   member: Member;
 };
 
-function sessionDto(data: SessionServer | null) {
+function sessionDto(data: SessionServer) {
+  if (!data) return undefined;
   return {
     sessionId: data?.session.id,
-    userId: data?.user.id!,
-    email: data?.user.email!,
-    name: data?.user.name!,
-    role: data?.user.role!,
+    userId: data.user.id!,
+    email: data.user.email!,
+    name: data.user.name!,
+    role: data.user.role!,
     image: data?.user.image,
-    token: data?.session.token!,
-    expiresAt: data?.session.expiresAt!,
+    token: data.session.token!,
+    expiresAt: data.session.expiresAt!,
     activeOrgId: data?.session.activeOrganizationId,
     isRoleOrg: data?.member?.role ?? 1,
   };
@@ -50,7 +51,7 @@ export const AuthContext = createContext<AuthContextType | undefined>(
 
 export function useAuthState() {
   const [s, setSession] = useState<SessionUser | undefined>(undefined);
-  const { data, isPending, error, refetch } = authClient.useSession();
+  const { data, isPending, refetch } = authClient.useSession();
 
   const isPendingRef = useRef(isPending);
   const router = useRouter();
@@ -82,27 +83,22 @@ export function useAuthState() {
         clearTimeout(timerReload);
       };
     }
-  }, [isPending]);
+  }, [isPending, data, refetch]);
 
   // verify if user has member role
   useEffect(() => {
-    let mounted = true;
     if (!s?.activeOrgId) return;
-    (async () => {
+    async function run() {
       try {
-        if (!mounted) return;
         await verifyUserInOrganization();
-      } catch (error) {
+      } catch (error: unknown) {
         console.error(
           "Erreur lors de la verification du role isRoleOrg ",
           error,
         );
       }
-    })();
-
-    return () => {
-      mounted = false;
-    };
+    }
+    run();
   }, [s?.activeOrgId]);
   /*useEffect(() => {
     // Role

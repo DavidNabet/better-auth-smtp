@@ -1,28 +1,30 @@
 "use client";
 
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Crown,
-  Shield,
-  User,
-  Users,
-  UserCheck,
   MoreVertical,
-  Trash2,
   RefreshCw,
+  Shield,
+  Trash2,
+  User,
+  UserCheck,
+  Users,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
-  useMemo,
-  useState,
-  useRef,
+  ReactNode,
   useCallback,
   useEffect,
-  Fragment,
-  ReactNode,
+  useMemo,
+  useRef,
+  useState,
 } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useRouter } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import LoadingIcon from "@/app/_components/LoadingIcon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -32,24 +34,21 @@ import {
 } from "@/components/ui/card";
 import {
   DropdownMenu,
-  DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyHeader,
-  EmptyTitle,
   EmptyMedia,
+  EmptyTitle,
 } from "@/components/ui/empty";
-import { Button } from "@/components/ui/button";
-// import { RoleType } from "@/lib/permissions/permissions.utils";
 import { authClient } from "@/lib/auth/auth.client";
-import { toast } from "sonner";
-import { formatDate, getInitials, formatRelativeTime } from "@/lib/utils";
 import { hasClientOrgPermission } from "@/lib/permissions/permissions.utils";
 import { type Member } from "@/lib/types";
+import { formatDate, formatRelativeTime, getInitials } from "@/lib/utils";
 
 // TODO: Trouver un autre système comme Redux pour ce type de props: isTeamMember
 
@@ -62,6 +61,7 @@ interface MemberListProps {
     id: string,
     cursor?: string,
     limit?: number,
+    signal?: AbortSignal,
   ) => Promise<{
     members: Member[];
     nextCursor: string | null;
@@ -69,15 +69,16 @@ interface MemberListProps {
   }>;
 }
 
-const ITEM_HEIGHT = 116;
-const OVERS_CAN = 5;
-
-async function fetchMembers(teamId: string, cursor?: string, limit = 5) {
-  const controller = new AbortController();
+async function fetchMembers(
+  teamId: string,
+  cursor?: string,
+  limit = 5,
+  signal?: AbortSignal,
+) {
   const params = new URLSearchParams({ teamId, limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
   const res = await fetch(`/api/team/${teamId}/members?${params}`, {
-    signal: controller.signal,
+    signal,
   });
   if (!res.ok) throw new Error("Failed to fetch members");
   return res.json() as Promise<{
@@ -97,18 +98,74 @@ export default function MemberList({
   const [members, setMembers] = useState<Member[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [total, setTotal] = useState(initialCount);
+  const [initialized, setInitialized] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const parentRef = useRef<HTMLDivElement>(null);
-  const fetcher = customFetch ?? fetchMembers;
+  const fetcher = useCallback(
+    ({ cursor, signal }: { cursor?: string; signal?: AbortSignal }) => {
+      return (customFetch ?? fetchMembers)(teamId, cursor, 5, signal);
+    },
+    [customFetch, teamId],
+  );
 
   // Virtualizer - only renders visible items
   const virtualizer = useVirtualizer({
     count: members.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => ITEM_HEIGHT,
-    overscan: OVERS_CAN,
+    estimateSize: () => 116,
+    overscan: 6,
+    useFlushSync: false,
   });
+
+  const containerHeight = Math.min(virtualizer.getTotalSize(), 400);
+
+  // Inital load
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    async function loadInitialMembers() {
+      try {
+        const result = await fetcher({
+          signal: controller.signal,
+        });
+
+        if (cancelled) {
+          console.warn("STATE UPDATE CANCELLED");
+          return;
+        }
+
+        console.log("UPDATING REACT STATE");
+
+        setMembers(result.members);
+        setNextCursor(result.nextCursor);
+        setTotal(result.total);
+        setHasMore(!!result.nextCursor);
+      } catch (error) {
+        const isAborted =
+          controller.signal.aborted ||
+          (error instanceof Error && error.name === "AbortError");
+
+        if (isAborted || cancelled) return;
+
+        console.error("INITIAL FETCH ERROR: ", error);
+        toast.error("Unable to load members");
+      } finally {
+        if (!cancelled) {
+          setInitialized(true);
+        }
+      }
+    }
+
+    loadInitialMembers();
+
+    return () => {
+      console.log("EFFECT CLEANUP");
+      cancelled = true;
+      controller.abort();
+    };
+  }, [fetcher]);
 
   // Load more on scroll
   const loadMore = useCallback(async () => {
@@ -119,37 +176,21 @@ export default function MemberList({
         members: newMembers,
         nextCursor: cursor,
         total,
-      } = await fetcher(teamId, nextCursor);
+      } = await fetcher({
+        cursor: nextCursor,
+      });
+
       setMembers((prev) => [...prev, ...newMembers]);
       setNextCursor(cursor);
       setTotal(total);
       setHasMore(!!cursor);
-    } catch {
+    } catch (error) {
       toast.error("Failed to load more members");
+      console.error(error);
     } finally {
       setLoading(false);
     }
-  }, [teamId, loading, hasMore, nextCursor, fetcher]);
-
-  // Inital load
-  useEffect(() => {
-    const controller = new AbortController();
-    fetcher(teamId)
-      .then(({ members: initial, nextCursor, total }) => {
-        setMembers(initial);
-        setNextCursor(nextCursor);
-        setTotal(total);
-        setHasMore(!!nextCursor);
-      })
-      .catch((err) => {
-        if (err.name === "AbortController") {
-          console.log("Fetch MemberList aborted");
-        } else {
-          console.error("Fetch error: ", err);
-        }
-      });
-    return () => controller.abort();
-  }, [teamId, fetcher]);
+  }, [loading, hasMore, nextCursor, fetcher]);
 
   const getRoleIcon = useMemo(
     () => (role: string) => {
@@ -228,6 +269,10 @@ export default function MemberList({
     console.log("handleTeamMemberRemove", member, teamId);
   };
 
+  if (!initialized) {
+    return <LoadingIcon />;
+  }
+
   if (total === 0) {
     return (
       <Empty>
@@ -246,22 +291,45 @@ export default function MemberList({
       <div
         ref={parentRef}
         className="border rounded-lg"
-        onScroll={virtualizer.measure}
+        style={{ height: containerHeight }}
       >
-        {virtualizer.getVirtualItems().map((virtualRow) => (
-          <MemberRow
-            key={members[virtualRow.index].id}
-            member={members[virtualRow.index]}
-            currentUserId={currentUserId}
-            getRoleIcon={getRoleIcon}
-            getRoleVariant={getRoleBadgeVariant}
-            onRoleChange={handleRoleChange}
-            onRemove={handleRemove}
-            onTeamMemberRemove={handleTeamMemberRemove}
-            isTeamMember={isTeamMember}
-            teamId={teamId}
-          />
-        ))}
+        <div
+          style={{
+            height: virtualizer.getTotalSize(),
+            position: "relative",
+            width: "100%",
+          }}
+        >
+          {virtualizer.getVirtualItems().map((virtualRow) => {
+            const member = members[virtualRow.index];
+            return (
+              <div
+                key={virtualRow.key}
+                ref={virtualizer.measureElement}
+                data-index={virtualRow.index}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  transform: `translateY(${virtualRow.start}px)`,
+                  width: "100%",
+                }}
+              >
+                <MemberRow
+                  member={member}
+                  currentUserId={currentUserId}
+                  getRoleIcon={getRoleIcon}
+                  getRoleVariant={getRoleBadgeVariant}
+                  onRoleChange={handleRoleChange}
+                  onRemove={handleRemove}
+                  onTeamMemberRemove={handleTeamMemberRemove}
+                  isTeamMember={isTeamMember}
+                  teamId={teamId}
+                />
+              </div>
+            );
+          })}
+        </div>
       </div>
       {hasMore && (
         <div className="flex justify-center p-4">

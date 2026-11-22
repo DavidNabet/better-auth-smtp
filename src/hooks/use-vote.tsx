@@ -1,13 +1,13 @@
 "use client";
 
-import { toggleVote } from "@/lib/feedback/feedback.action";
 import {
   createContext,
-  useContext,
   ReactNode,
+  useContext,
   useState,
   useTransition,
 } from "react";
+import { toggleVote } from "@/lib/feedback/feedback.action";
 
 type Vote = {
   feedbackId: string;
@@ -23,7 +23,7 @@ interface VoteContextType {
 }
 
 export const VoteContext = createContext<VoteContextType | undefined>(
-  undefined
+  undefined,
 );
 
 export function VoteProvider({
@@ -39,8 +39,8 @@ export function VoteProvider({
       initialVotes.map((v) => [
         v.feedbackId,
         { ...v, downvote: v.downvote > 0 ? -v.downvote : v.downvote },
-      ])
-    )
+      ]),
+    ),
   );
 
   const [isPending, startTransition] = useTransition();

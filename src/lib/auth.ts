@@ -1,30 +1,30 @@
-import { betterAuth, logger } from "better-auth";
-import { APIError } from "better-auth/api";
-import { prismaAdapter } from "better-auth/adapters/prisma";
-import { nextCookies } from "better-auth/next-js";
-import { db } from "@/db";
-import { headers } from "next/headers";
-import { admin, twoFactor, organization } from "better-auth/plugins";
 import { inbox } from "@byo-oss/notifications";
+import { Role } from "@prisma/client";
+import { betterAuth, logger } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
+import { nextCookies } from "better-auth/next-js";
+import { admin, organization, twoFactor } from "better-auth/plugins";
+import { headers } from "next/headers";
+import { db } from "@/db";
 import {
+  sendCancelInvitation,
+  sendInviteEmail,
   sendMagicLinkforLogin,
   sendOTPforLogin,
-  sendInviteEmail,
-  sendCancelInvitation,
 } from "@/lib/auth/auth.mails";
-import { ac, USER, MEMBER, ADMIN, SUPER_ADMIN } from "@/lib/user/user.service";
-import { Role } from "@prisma/client";
-import {
-  dc,
-  member,
-  owner,
-  admin as adm,
-} from "./organization/organization.service";
 import {
   createDefaultTeams,
   findTeamByName,
   getActiveOrganization,
 } from "@/lib/organization/organization.utils";
+import { ADMIN, ac, MEMBER, SUPER_ADMIN, USER } from "@/lib/user/user.service";
+import {
+  admin as adm,
+  dc,
+  member,
+  owner,
+} from "./organization/organization.service";
 import { getUserById } from "./user/user.utils";
 import { isAdminEmail, parseAdminUserIds } from "./utils";
 
@@ -257,6 +257,9 @@ export const auth = betterAuth({
       skipVerificationOnEnable: true,
     }),
     organization({
+      dynamicAccessControl: {
+        enabled: true,
+      },
       requireEmailVerificationOnInvitation: true,
       allowUserToCreateOrganization(user) {
         return user.email === process.env.ADMIN_EMAIL;

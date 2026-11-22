@@ -9,12 +9,6 @@ import {
   Users,
 } from "lucide-react";
 import { ChangeEvent, useMemo, useState } from "react";
-import {
-  cn,
-  formatRelativeTime,
-  formatYesterdayDate,
-  getInitials,
-} from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,6 +39,12 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { getNotificationByOrgId } from "@/lib/notification/notification.utils";
+import {
+  cn,
+  formatRelativeTime,
+  formatYesterdayDate,
+  getInitials,
+} from "@/lib/utils";
 
 type Notification = Awaited<ReturnType<typeof getNotificationByOrgId>>;
 
@@ -237,11 +237,11 @@ export default function TeamActivityFeed({
                         >
                           <Avatar className="size-8 shrink-0">
                             <AvatarImage
-                              alt={activity?.user?.name!}
-                              src={activity?.user?.image!}
+                              alt={activity.user.name!}
+                              src={activity.user.image!}
                             />
                             <AvatarFallback className="text-xs">
-                              {getInitials(activity?.user?.name!)}
+                              {getInitials(activity.user.name!)}
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex min-w-0 flex-1 flex-col gap-2">
