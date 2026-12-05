@@ -1,19 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
-  DialogTrigger,
-  DialogHeader,
-  DialogDescription,
-  DialogTitle,
   DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
-import { authClient } from "@/lib/auth/auth.client";
 import { useAuth } from "@/hooks/use-auth";
-
+import { authClient } from "@/lib/auth/auth.client";
 import { Button } from "../ui/button";
-import { UserPlus } from "lucide-react";
 
 interface InviteDialogProps {
   title: string;
@@ -46,8 +45,8 @@ export default function InviteDialog({
       });
   }, [session]);
 
-  if (!session) return null;
-  if (!canInvite) return null;
+  if (!session) return <p>Chargement en cours..</p>;
+  if (!canInvite) return <p>Invite en cours...</p>;
   return (
     <Dialog>
       <DialogTrigger asChild>

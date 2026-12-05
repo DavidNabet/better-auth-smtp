@@ -12,14 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import LoadingIcon from "@/app/_components/LoadingIcon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -50,66 +43,25 @@ import { hasClientOrgPermission } from "@/lib/permissions/permissions.utils";
 import { type Member } from "@/lib/types";
 import { formatDate, formatRelativeTime, getInitials } from "@/lib/utils";
 
-// TODO: Trouver un autre système comme Redux pour ce type de props: isTeamMember
-
 interface MemberListProps {
   teamId: string;
   currentUserId: string;
-  initialCount: number;
+  members?: Member[];
   isTeamMember: boolean;
-  fetchMembers?: (
-    id: string,
-    cursor?: string,
-    limit?: number,
-    signal?: AbortSignal,
-  ) => Promise<{
-    members: Member[];
-    nextCursor: string | null;
-    total: number;
-  }>;
 }
 
-async function fetchMembers(
-  teamId: string,
-  cursor?: string,
-  limit = 5,
-  signal?: AbortSignal,
-) {
-  const params = new URLSearchParams({ teamId, limit: String(limit) });
-  if (cursor) params.set("cursor", cursor);
-  const res = await fetch(`/api/team/${teamId}/members?${params}`, {
-    signal,
-  });
-  if (!res.ok) throw new Error("Failed to fetch members");
-  return res.json() as Promise<{
-    members: Member[];
-    nextCursor: string | null;
-    total: number;
-  }>;
-}
 export default function MemberList({
   teamId,
   currentUserId,
-  initialCount,
+  members: serverMembers = [],
   isTeamMember,
-  fetchMembers: customFetch,
 }: MemberListProps) {
   const router = useRouter();
-  const [members, setMembers] = useState<Member[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [total, setTotal] = useState(initialCount);
-  const [initialized, setInitialized] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  // const [loading, setLoading] = useState(false);
   const parentRef = useRef<HTMLDivElement>(null);
-  const fetcher = useCallback(
-    ({ cursor, signal }: { cursor?: string; signal?: AbortSignal }) => {
-      return (customFetch ?? fetchMembers)(teamId, cursor, 5, signal);
-    },
-    [customFetch, teamId],
-  );
 
-  // Virtualizer - only renders visible items
+  const members = serverMembers;
+
   const virtualizer = useVirtualizer({
     count: members.length,
     getScrollElement: () => parentRef.current,
@@ -119,78 +71,6 @@ export default function MemberList({
   });
 
   const containerHeight = Math.min(virtualizer.getTotalSize(), 400);
-
-  // Inital load
-  useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
-
-    async function loadInitialMembers() {
-      try {
-        const result = await fetcher({
-          signal: controller.signal,
-        });
-
-        if (cancelled) {
-          console.warn("STATE UPDATE CANCELLED");
-          return;
-        }
-
-        console.log("UPDATING REACT STATE");
-
-        setMembers(result.members);
-        setNextCursor(result.nextCursor);
-        setTotal(result.total);
-        setHasMore(!!result.nextCursor);
-      } catch (error) {
-        const isAborted =
-          controller.signal.aborted ||
-          (error instanceof Error && error.name === "AbortError");
-
-        if (isAborted || cancelled) return;
-
-        console.error("INITIAL FETCH ERROR: ", error);
-        toast.error("Unable to load members");
-      } finally {
-        if (!cancelled) {
-          setInitialized(true);
-        }
-      }
-    }
-
-    loadInitialMembers();
-
-    return () => {
-      console.log("EFFECT CLEANUP");
-      cancelled = true;
-      controller.abort();
-    };
-  }, [fetcher]);
-
-  // Load more on scroll
-  const loadMore = useCallback(async () => {
-    if (loading || !hasMore || !nextCursor) return;
-    setLoading(true);
-    try {
-      const {
-        members: newMembers,
-        nextCursor: cursor,
-        total,
-      } = await fetcher({
-        cursor: nextCursor,
-      });
-
-      setMembers((prev) => [...prev, ...newMembers]);
-      setNextCursor(cursor);
-      setTotal(total);
-      setHasMore(!!cursor);
-    } catch (error) {
-      toast.error("Failed to load more members");
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  }, [loading, hasMore, nextCursor, fetcher]);
 
   const getRoleIcon = useMemo(
     () => (role: string) => {
@@ -269,11 +149,7 @@ export default function MemberList({
     console.log("handleTeamMemberRemove", member, teamId);
   };
 
-  if (!initialized) {
-    return <LoadingIcon />;
-  }
-
-  if (total === 0) {
+  if (members.length === 0) {
     return (
       <Empty>
         <EmptyHeader>
@@ -331,20 +207,6 @@ export default function MemberList({
           })}
         </div>
       </div>
-      {hasMore && (
-        <div className="flex justify-center p-4">
-          <Button
-            variant="outline"
-            onClick={loadMore}
-            disabled={loading}
-            className="w-full max-w-xs"
-          >
-            {loading
-              ? "Loading..."
-              : `Load more (${total - members.length} remaining)`}
-          </Button>
-        </div>
-      )}
     </>
   );
 }

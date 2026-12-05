@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import dynamic from "next/dynamic";
+import { notFound } from "next/navigation";
 import { Metadata } from "next/types";
 import { Suspense } from "react";
 import LoadingIcon from "@/app/_components/LoadingIcon";
@@ -8,8 +10,8 @@ import MemberListTrigger from "@/components/organizations/MemberListTrigger";
 import Teams from "@/components/organizations/Teams";
 import { getAppsByOrgSlug } from "@/lib/app/app.utils";
 import {
+  getCachedMembers,
   getOrganizationBySlug,
-  getOrganizations,
 } from "@/lib/organization/organization.utils";
 import { getCurrentUser } from "@/lib/user/user.utils";
 
@@ -20,28 +22,10 @@ const TeamInvitations = dynamic(
   () => import("@/components/organizations/TeamInvitations"),
 );
 
-// Cache avec tag explicite pour invalidation ciblée
-// const getCachedOrganization = unstable_cache(
-//   getOrganizationBySlug,
-//   ["organization-by-slug"],
-//   {
-//     tags: ["organization"],
-//     revalidate: 60, // 1 min, ou plus long selon besoins
-//   },
-// );
-
-// const getCachedUserOrgs = unstable_cache(
-//   getOrganizations,
-//   ["user-organizations"],
-//   { tags: ["organizations"], revalidate: 300 },
-// );
-
 export default async function OrganizationPage(
   props: PageProps<"/dashboard/orgs/[slug]">,
 ) {
   const { slug } = await props.params;
-
-  // /dashboard/org/[orgSlug]/apps/[appSlug]/teams/[teamSlug]-[id]
 
   const [organization, currentUser, apps] = await Promise.all([
     getOrganizationBySlug(slug),
@@ -53,20 +37,17 @@ export default async function OrganizationPage(
     (m) => m.userId === currentUser.id,
   );
 
-  // Côté serveur -> revalidateTag, revalidatePath fonctionne avec un fetch et use_cache
-  // Côté client -> après une mutation, utiliser react-query pour invalider les résultats
-
-  if (!organization) {
-    return (
-      <div className="container py-12 text-center">
-        Organization introuvable
-      </div>
-    );
-  }
+  if (!organization) return notFound();
 
   if (!isMember) {
     return <div className="container py-12 text-center">Accès refusé</div>;
   }
+
+  const orgMembers = await getCachedMembers({
+    orgId: organization!.id,
+    cursor: null,
+    limit: 50,
+  });
 
   return (
     <Wrapper>
@@ -84,7 +65,7 @@ export default async function OrganizationPage(
           <MemberListTrigger
             teamId={organization!.id}
             currentUserId={currentUser.id}
-            memberCount={0}
+            members={orgMembers.members}
           />
         </Suspense>
         <Suspense fallback={<LoadingIcon />}>

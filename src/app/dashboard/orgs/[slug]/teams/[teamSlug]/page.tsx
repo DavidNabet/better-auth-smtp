@@ -1,21 +1,31 @@
-import Wrapper from "@/app/_components/Wrapper";
-import { cn } from "@/lib/utils";
 import { Metadata } from "next";
-import TeamHeader from "./_components/header";
+import { unstable_cache } from "next/cache";
+import { ReadonlyHeaders } from "next/dist/server/web/spec-extension/adapters/headers";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import LoadingIcon from "@/app/_components/LoadingIcon";
+import Wrapper from "@/app/_components/Wrapper";
+import TeamActivityFeed from "@/components/organizations/Activity";
 import MemberListSection from "@/components/organizations/MemberListSection";
+import { auth } from "@/lib/auth";
+import { getNotificationByOrgId } from "@/lib/notification/notification.utils";
 import {
   getTeamDetails,
   getTeamMembersWithOrgRole,
   teamSelect,
 } from "@/lib/organization/organization.utils";
-import { Suspense } from "react";
-import TeamActivityFeed from "@/components/organizations/Activity";
-import LoadingIcon from "@/app/_components/LoadingIcon";
-import { getCurrentUser } from "@/lib/user/user.utils";
-import { getNotificationByOrgId } from "@/lib/notification/notification.utils";
-import AppSection from "./_components/app-section";
 import { hasServerOrgPermission } from "@/lib/permissions/permissions.actions";
+import {
+  GetTeamMembersProps,
+  getCachedTeamMembers,
+  getTeamMembers,
+} from "@/lib/team/team.utils";
+import { getCurrentUser } from "@/lib/user/user.utils";
+import { cn } from "@/lib/utils";
+import AppSection from "./_components/app-section";
 import ChooseApp from "./_components/choose-app";
+import TeamHeader from "./_components/header";
 
 export const metadata: Metadata = {
   title: "Team",
@@ -46,7 +56,14 @@ export default async function TeamDetails(
 
   console.log("Notifications: ", notifications.length);
 
-  if (!team || !memberCount) return;
+  const teamMembers = await getCachedTeamMembers({
+    tenantId: currentUser.id,
+    teamId: team?.id ?? "",
+    cursor: null,
+    limit: 50,
+  });
+
+  if (!team || !memberCount) return notFound();
 
   return (
     <Wrapper>
@@ -58,7 +75,7 @@ export default async function TeamDetails(
             <MemberListSection
               teamId={team.id!}
               currentUserId={currentUser.id}
-              memberCount={memberCount.length}
+              members={teamMembers.members}
             />
           </Suspense>
         </div>

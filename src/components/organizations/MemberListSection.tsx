@@ -1,17 +1,18 @@
 import MemberList, {
   MemberHeader,
 } from "@/components/organizations/MemberList";
+import { Member } from "@/lib/types";
 
 interface MemberListSectionProps {
   teamId: string;
   currentUserId: string;
-  memberCount: number;
+  members: Member[];
 }
 
 export default function MemberListSection({
   teamId,
+  members,
   currentUserId,
-  memberCount,
 }: MemberListSectionProps) {
   return (
     <MemberHeader
@@ -21,7 +22,7 @@ export default function MemberListSection({
       <MemberList
         teamId={teamId}
         currentUserId={currentUserId}
-        initialCount={memberCount}
+        members={members}
         isTeamMember={true}
       />
     </MemberHeader>

@@ -98,6 +98,8 @@ export default function TeamInvitations({
   const [hasMore, setHasMore] = useState(true);
   const invitesRef = useRef<HTMLDivElement>(null);
 
+  console.log("TeamInvitations OrgId: ", organizationId);
+
   async function fetchInvitations({
     cursor,
     limit = 5,
@@ -257,13 +259,13 @@ export default function TeamInvitations({
             </CardDescription>
           </div>
           {/* <Button
-              variant="outline"
-              type="button"
-              size="icon"
-              onClick={refreshInvitations}
-            >
-              <RefreshCw className="size-4" />
-            </Button> */}
+            variant="outline"
+            type="button"
+            size="icon"
+            onClick={refreshInvitations}
+          >
+            <RefreshCw className="size-4" />
+          </Button> */}
           <InviteDialog title="Create Invitation" btnText="Invite Member">
             {organizationId && (
               <CreateInvitation

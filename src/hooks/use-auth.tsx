@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import {
   createContext,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
-  useRef,
+  useMemo,
   useState,
 } from "react";
 // import { Session } from "@/lib/auth";
@@ -18,11 +19,11 @@ import { auth, Member } from "@/lib/auth";
 import { authClient } from "@/lib/auth/auth.client";
 
 type SessionServer = typeof auth.$Infer.Session & {
-  member: Member;
+  member?: Member | null;
 };
 
-function sessionDto(data: SessionServer) {
-  if (!data) return undefined;
+function sessionDto(data: SessionServer | null | undefined) {
+  if (!data) return null;
   return {
     sessionId: data?.session.id,
     userId: data.user.id!,
@@ -41,65 +42,82 @@ type SessionUser = NonNullable<ReturnType<typeof sessionDto>>;
 
 interface AuthContextType {
   session: SessionUser | null;
-  logOut: () => void;
-  verifySessionInOrganization: () => void;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  logOut: () => Promise<void>;
+  verifySessionInOrganization: () => Promise<boolean>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(
   undefined,
 );
 
-export function useAuthState() {
-  const [s, setSession] = useState<SessionUser | undefined>(undefined);
-  const { data, isPending, refetch } = authClient.useSession();
-
-  const isPendingRef = useRef(isPending);
+export function useAuthState(): AuthContextType {
   const router = useRouter();
 
+  const [s, setSession] = useState<SessionUser | null>(null);
+  const { data, isPending } = authClient.useSession();
+
+  // Synchronisation de la session avec authClient
   useEffect(() => {
-    isPendingRef.current = isPending;
-  }, [isPending]);
+    if (isPending) return;
 
-  useEffect(() => {
-    if (isPending) {
-      const timerNotify = setTimeout(() => {
-        if (isPendingRef.current) {
-          refetch();
+    const filteredData = sessionDto(data as SessionServer | null | undefined);
+    setSession(filteredData);
+
+    console.log("session provider: ", data);
+  }, [data, isPending]);
+
+  /**
+   * Vérifie le rôle actif de l'utilisateur dans l'organisation courante.
+   * Si une organisation est présente dans la session et qu'un rôle est retourné
+   * par l'API, met à jour la session uniquement si le rôle diffère de celui
+   * déjà stocké (évite des mises à jour inutiles).
+   */
+  const verifySessionInOrganization = useCallback(async () => {
+    if (!s?.activeOrgId) return false;
+    try {
+      const { data, error } =
+        await authClient.organization.getActiveMemberRole();
+
+      if (error || !data) return false;
+
+      console.log("verifyRole: ", data);
+
+      const newRole = data.role;
+
+      setSession((currentSession) => {
+        if (!currentSession) return currentSession;
+
+        if (currentSession.activeOrgId !== s.activeOrgId) {
+          return currentSession;
         }
-      }, 2500);
 
-      const filteredData = sessionDto(data as SessionServer);
-      setSession(filteredData);
-      console.log("session provider: ", data);
-
-      const timerReload = setTimeout(() => {
-        if (isPendingRef.current) {
-          window.location.reload();
+        if (currentSession.isRoleOrg === newRole) {
+          return currentSession;
         }
-      }, 5000);
 
-      return () => {
-        clearTimeout(timerNotify);
-        clearTimeout(timerReload);
-      };
+        return {
+          ...currentSession,
+          isRoleOrg: newRole,
+        };
+      });
+
+      return true;
+    } catch (error) {
+      console.error(
+        "Erreur lors de la vérification du role organisationnel: ",
+        error,
+      );
+      return false;
     }
-  }, [isPending, data, refetch]);
+  }, [s?.activeOrgId]);
 
   // verify if user has member role
   useEffect(() => {
     if (!s?.activeOrgId) return;
-    async function run() {
-      try {
-        await verifyUserInOrganization();
-      } catch (error: unknown) {
-        console.error(
-          "Erreur lors de la verification du role isRoleOrg ",
-          error,
-        );
-      }
-    }
-    run();
-  }, [s?.activeOrgId]);
+    verifySessionInOrganization();
+  }, [s?.activeOrgId, verifySessionInOrganization]);
   /*useEffect(() => {
     // Role
     if (!s) return;
@@ -121,44 +139,36 @@ export function useAuthState() {
     }
   }, [s?.sessionId]);*/
 
-  async function logOut() {
-    await authClient.signOut();
-    router.refresh();
-    // setSession(undefined);
-    router.push("/auth/signin");
-  }
+  const logOut = useCallback(async () => {
+    try {
+      await authClient.signOut();
+      setSession(null);
+      router.push("/auth/signin");
+      router.refresh();
+    } catch (error) {
+      console.log("Erreur lors de la déconnexion: ", error);
+    }
+  }, [router]);
 
-  /**
-   * Vérifie le rôle actif de l'utilisateur dans l'organisation courante.
-   * Si une organisation est présente dans la session et qu'un rôle est retourné
-   * par l'API, met à jour la session uniquement si le rôle diffère de celui
-   * déjà stocké (évite des mises à jour inutiles).
-   */
-  async function verifyUserInOrganization() {
-    if (!s?.isRoleOrg) return;
-    const { data, error } = await authClient.organization.getActiveMemberRole();
-    if (error || !data) return false;
-    console.log("verifyRole: ", data);
+  const value = useMemo(
+    () => ({
+      session: s,
+      isLoading: isPending,
+      isAuthenticated: !!s,
+      logOut,
+      verifySessionInOrganization,
+    }),
+    [s, isPending, logOut, verifySessionInOrganization],
+  );
 
-    const newRole = data.role;
-
-    setSession({
-      ...s,
-      isRoleOrg: newRole,
-    });
-  }
-
-  return {
-    session: s ?? null,
-    // isAdmin,
-    logOut,
-    verifySessionInOrganization: verifyUserInOrganization,
-  };
+  return value;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const auth = useAuthState();
-  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+  const authState = useAuthState();
+  return (
+    <AuthContext.Provider value={authState}>{children}</AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

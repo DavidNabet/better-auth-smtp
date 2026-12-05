@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { unstable_cache } from "next/cache";
 import { headers } from "next/headers";
 import { db } from "@/db";
 import { auth } from "@/lib/auth";
@@ -401,25 +402,80 @@ export async function createDefaultTeams(
   }
 }
 
-export async function getInvitations(
-  organizationId: string,
-  cursor?: string,
-  limit = 5,
-) {
-  const params = new URLSearchParams({
-    limit: String(limit),
+export type MemberByOrgProps = {
+  tenantId?: string;
+  orgId: string;
+  cursor?: string | null;
+  limit?: number;
+};
+
+export const getCachedMembers = unstable_cache(
+  async ({ tenantId, orgId }: MemberByOrgProps) =>
+    getMembersByOrganization({ tenantId, orgId }),
+  ["members"],
+  { tags: ["members"], revalidate: 60 },
+);
+
+export async function getMembersByOrganization({
+  tenantId,
+  orgId,
+  cursor,
+  limit = 50,
+}: MemberByOrgProps) {
+  // P1.2 — IDOR : un user authentifié mais non membre ne doit pas lister les membres.
+  const isMember = await db.member.findFirst({
+    where: { organizationId: orgId, userId: tenantId },
   });
-  if (cursor) params.set("cursor", cursor);
-  const res = await fetch(
-    `${process.env.BETTER_AUTH_URL}/src/app/api/organizations/${organizationId}/invitations?${params}`,
-    {
-      next: { tags: [`invitations:${organizationId}`] },
+  if (!isMember) {
+    throw new Error("Member not found");
+  }
+
+  const take = Math.max(1, Math.min(limit, 100));
+
+  const members = await db.member.findMany({
+    where: { organizationId: orgId },
+    take: take + 1,
+    cursor: cursor ? { id: cursor } : undefined,
+    orderBy: { createdAt: "asc" },
+    select: {
+      role: true,
+      createdAt: true,
+      id: true,
+      organizationId: true,
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          image: true,
+          updatedAt: true,
+        },
+      },
     },
-  );
-  if (!res.ok) throw new Error("Failed to fetch invitations");
-  return res.json() as Promise<{
-    invitations: Invitation[];
-    nextCursor: string | null;
-    total: number;
-  }>;
+  });
+
+  let nextCursor: string | null = null;
+  if (members.length > take) {
+    const next = members.pop();
+    nextCursor = next!.id;
+  }
+
+  // format to receive updatedAt field
+  const formatted = members.map((m) => ({
+    id: m.id,
+    userId: m.user.id,
+    name: m.user.name ?? "",
+    email: m.user.email,
+    image: m.user.image,
+    organizationId: m.organizationId,
+    role: m.role ?? "member",
+    createdAt: m.createdAt ?? new Date(),
+    updatedAt: m.user.updatedAt,
+  }));
+
+  return {
+    members: formatted,
+    nextCursor,
+    total: formatted.length,
+  };
 }
