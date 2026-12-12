@@ -409,12 +409,13 @@ export type MemberByOrgProps = {
   limit?: number;
 };
 
-export const getCachedMembers = unstable_cache(
-  async ({ tenantId, orgId }: MemberByOrgProps) =>
-    getMembersByOrganization({ tenantId, orgId }),
-  ["members"],
-  { tags: ["members"], revalidate: 60 },
-);
+export const getCachedMembers = (organizationId: string) =>
+  unstable_cache(
+    async ({ tenantId, orgId }: MemberByOrgProps) =>
+      getMembersByOrganization({ tenantId, orgId }),
+    [`all-members`, organizationId],
+    { tags: [`all-members:${organizationId}`] },
+  );
 
 export async function getMembersByOrganization({
   tenantId,

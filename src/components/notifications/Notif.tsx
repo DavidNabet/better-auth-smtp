@@ -1,7 +1,12 @@
 "use client";
-import { InboxButton } from "@byo-oss/notifications/react";
+import {
+  InboxButton,
+  InboxPanel,
+  useInbox,
+} from "@byo-oss/notifications/react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/auth.client";
+import { buttonVariants } from "../ui/button";
 
 export default function Notif() {
   const router = useRouter();
@@ -9,6 +14,7 @@ export default function Notif() {
     <>
       <InboxButton
         client={authClient}
+        buttonClassName={buttonVariants({ variant: "ghost", size: "icon" })}
         onNavigate={(href) => router.push(href)}
       />
     </>

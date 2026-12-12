@@ -1,4 +1,4 @@
-import z, { TypeOf } from "zod";
+import z from "zod";
 
 // Name, slug, description, logo, organization
 export const inviteSchema = z.object({
@@ -40,9 +40,11 @@ export const createTeamSchema = z.object({
 });
 
 export const setTeamToAppSchema = z.object({
-  appName: z.string().min(1, "App Id is required"),
+  appName: z
+    .string({ error: "Indiquez un nom" })
+    .min(1, "Le nom de l\'app est requise"),
   teamSlug: z.string().min(1, "Team slug is required").trim(),
 });
 
-export type InviteSchema = TypeOf<typeof inviteSchema>;
-export type CreateTeamSchema = TypeOf<typeof createTeamSchema>;
+export type InviteSchema = z.output<typeof inviteSchema>;
+export type CreateTeamSchema = z.output<typeof createTeamSchema>;

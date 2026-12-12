@@ -1,7 +1,10 @@
+import { APIError } from "better-auth";
+import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { APIError } from "better-auth";
+import { invalidateMemberCache } from "@/lib/organization/organization.action";
+import { getOrganizationById } from "@/lib/organization/organization.utils";
 
 export async function GET(
   req: Request,
@@ -10,16 +13,22 @@ export async function GET(
   const { invitationId } = await params;
 
   try {
-    const { invitation } = await auth.api.acceptInvitation({
+    const data = await auth.api.acceptInvitation({
       body: {
         invitationId,
       },
       headers: await headers(),
     });
 
-    console.log("Statut de Invitation : ", invitation.status);
+    const slug = await getOrganizationById(data.member.organizationId);
 
-    return NextResponse.redirect(new URL("/dashboard", req.url));
+    console.log("Statut de Invitation : ", data.invitation.status);
+
+    revalidateTag(`all-members:${data.member.organizationId}`);
+
+    return NextResponse.redirect(
+      new URL(`/dashboard/orgs/${slug?.slug}`, req.url),
+    );
   } catch (error) {
     if (error instanceof APIError) {
       console.error(error.body);

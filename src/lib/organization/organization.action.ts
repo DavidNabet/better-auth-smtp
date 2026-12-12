@@ -1,8 +1,11 @@
 "use server";
 
-import { auth } from "@/lib/auth";
-import { revalidateTag } from "next/cache";
+import { APIError } from "better-auth/api";
+import { truncate } from "fs";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { headers as head } from "next/headers";
+import { db } from "@/db";
+import { auth } from "@/lib/auth";
 import {
   addTeamMemberSchema,
   createTeamSchema,
@@ -11,12 +14,10 @@ import {
 } from "@/lib/organization/organization.schema";
 import { ActionState } from "../feedback/feedback.types";
 import { toAction, toActionState } from "../feedback/feedback.utils";
-import { getCurrentUser } from "../user/user.utils";
 import { hasServerOrgPermission } from "../permissions/permissions.actions";
-import { APIError } from "better-auth/api";
 import { ErrorTypes } from "../user/user.actions";
-import { db } from "@/db";
-import { truncate } from "fs";
+import { getCurrentUser } from "../user/user.utils";
+import { getOrganizationById } from "./organization.utils";
 
 // TODO: Faire un check côté DB de l'OrgId, s'il est invalide, on peut quand même lire les informations lié à l'organization (les membres, etc...)
 
@@ -49,6 +50,7 @@ export async function inviteMember(
   // const { session } = await getCurrentUser();
 
   try {
+    const orgSlug = await getOrganizationById(organizationId ?? "");
     if (!(await hasServerOrgPermission("invitation", "create"))) {
       return toActionState(
         "You don't have permission to perform this action",
@@ -65,8 +67,10 @@ export async function inviteMember(
       headers: await head(),
     });
     console.log("invitation: ", invitation);
-    revalidateTag(`members:${organizationId}`);
-    revalidateTag("organization");
+
+    revalidatePath(`/dashboard/orgs/${orgSlug?.slug}`, "layout");
+    // revalidateTag(`members:${organizationId}`);
+    // revalidateTag("organization");
     return toActionState("Invitation sent to member", "SUCCESS");
   } catch (error) {
     if (error instanceof APIError) {
@@ -134,6 +138,22 @@ export async function addTeamMemberAction(
   //   revalidatePath("/dashboard/apps");
 }
 
+export async function invalidateMemberCache(
+  organizationId: string,
+  teamId?: string,
+) {
+  const session = await auth.api.getSession({ headers: await head() });
+  if (!session) {
+    throw new Error("Unauthorized");
+  }
+
+  revalidateTag(`all-members:${organizationId}`);
+
+  if (teamId) {
+    revalidateTag(`team-members:${teamId}`);
+  }
+}
+
 export async function createTeam(
   formState: ActionState,
   formData: FormData,
@@ -199,7 +219,11 @@ export async function setTeamToApp(
 
   const team = await db.team.findFirst({
     where: { slug: teamSlug },
-    select: { id: true, apps: { select: { name: true } } },
+    select: {
+      id: true,
+      apps: { select: { name: true } },
+      organization: { select: { slug: true } },
+    },
   });
 
   if (team?.apps.filter((k) => k.name === appName)) {
@@ -232,6 +256,10 @@ export async function setTeamToApp(
       },
     });
     console.log("setActiveTeam: ", added);
+    revalidatePath(
+      `/dashboard/orgs/${team?.organization.slug}/teams/${teamSlug}`,
+      "page",
+    );
     // revalidateTag(`invalidations:${teamId}`);
     // revalidateTag("organization");
     return toActionState("App added successfully", "SUCCESS");

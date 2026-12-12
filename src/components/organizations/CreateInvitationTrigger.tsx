@@ -2,8 +2,8 @@
 
 import { Suspense } from "react";
 import LoadingIcon from "@/app/_components/LoadingIcon";
-import { CreateInvitation } from "./TeamInvitations";
 import { User } from "@/lib/types";
+import { CreateInvitation } from "./TeamInvitations";
 
 interface CreateInvitationTriggerProps {
   teamId: string;

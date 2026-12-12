@@ -1,28 +1,27 @@
-import { Suspense } from "react";
 import Link from "next/link";
-import Icon from "@/lib/icon";
-import { NavLink } from "./NavLink";
+import { Suspense } from "react";
+import Notification from "@/components/notifications/Notification";
 import { adminRoute, menu } from "@/components/routes";
-import { UserNav } from "./UserNav";
-import { Button } from "@/components/ui/button";
-import LoadingIcon from "./LoadingIcon";
 import ModeToggle from "@/components/theme-toggle";
-import { getCurrentServerSession } from "@/lib/session/server";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { db } from "@/db";
+import { Session } from "@/lib/auth";
+import Icon from "@/lib/icon";
+import { RoleType } from "@/lib/permissions/permissions.utils";
 import {
   filterNavigationByRole,
   NAVIGATION_CONFIG,
 } from "@/lib/rbac/navigation";
-import { RoleType } from "@/lib/permissions/permissions.utils";
-import Notification from "@/components/notifications/Notification";
-import { db } from "@/db";
-import { Session } from "@/lib/auth";
-import Notif from "@/components/notifications/Notif";
+import { getCurrentServerSession } from "@/lib/session/server";
+import LoadingIcon from "./LoadingIcon";
+import { NavLink } from "./NavLink";
+import { UserNav } from "./UserNav";
 
 export default async function Navbar() {
   const data = await getCurrentServerSession();
@@ -62,7 +61,7 @@ export default async function Navbar() {
                   ))}
             </nav>
             <div className="hidden md:flex items-center space-x-4 gap-3">
-              <Notification userNotify={data?.user!} />
+              <Notification userNotify={data!.user} />
               <Suspense fallback={<LoadingIcon />}>
                 <UserNav />
               </Suspense>

@@ -10,12 +10,14 @@ export type GetTeamMembersProps = {
   limit?: number;
 };
 
-export const getCachedTeamMembers = unstable_cache(
-  async ({ tenantId, teamId }: GetTeamMembersProps) =>
-    getTeamMembers({ tenantId, teamId }),
-  ["team-members"],
-  { tags: ["team-members"], revalidate: 60 },
-);
+export const getCachedTeamMembers = (teamId: string) => {
+  return unstable_cache(
+    async ({ tenantId, teamId }: GetTeamMembersProps) =>
+      getTeamMembers({ tenantId, teamId }),
+    [`team-members:${teamId}`],
+    { tags: [`team-members:${teamId}`], revalidate: 60 },
+  );
+};
 
 export async function getTeamMembers({
   tenantId,

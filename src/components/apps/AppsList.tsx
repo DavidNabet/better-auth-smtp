@@ -1,19 +1,19 @@
+import { App } from "@prisma/client";
+import { ArrowRight, Folder, Plus } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
 import { CardButton } from "@/app/_components/Card";
+import LoadingIcon from "@/app/_components/LoadingIcon";
 import {
   Card,
-  CardHeader,
   CardContent,
-  CardTitle,
   CardDescription,
+  CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import * as Emp from "@/components/ui/empty";
-import { App } from "@prisma/client";
-import { Suspense } from "react";
-import LoadingIcon from "@/app/_components/LoadingIcon";
-import { ArrowRight, Folder, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
-import Link from "next/link";
 
 const getAppIcon = (name: string) => {
   switch (name) {
@@ -62,7 +62,7 @@ export default function AppsList({
           ) : (
             <div className="grid gap-4 md:grid-cols-3">
               {apps?.map((app) => {
-                const AppIcon = getAppIcon(app?.logo!);
+                const AppIcon = getAppIcon(app?.logo);
                 return (
                   <CardButton
                     icon={<AppIcon />}

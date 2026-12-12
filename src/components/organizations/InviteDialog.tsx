@@ -46,7 +46,7 @@ export default function InviteDialog({
   }, [session]);
 
   if (!session) return <p>Chargement en cours..</p>;
-  if (!canInvite) return <p>Invite en cours...</p>;
+  if (!canInvite) return null;
   return (
     <Dialog>
       <DialogTrigger asChild>

@@ -1,14 +1,14 @@
 "use server";
 
+import { APIError } from "better-auth/api";
 import { revalidatePath } from "next/cache";
-import { createAppSchema } from "./app.schema";
 import { ActionState } from "../feedback/feedback.types";
 import { toAction, toActionState } from "../feedback/feedback.utils";
-import { getCurrentUser } from "../user/user.utils";
 import { hasServerPermission } from "../permissions/permissions.actions";
-import { APIError } from "better-auth/api";
-import { createAppData } from "./app.utils";
 import { ErrorTypes } from "../user/user.actions";
+import { getCurrentUser } from "../user/user.utils";
+import { createAppSchema } from "./app.schema";
+import { createAppData } from "./app.utils";
 
 export async function createApp(
   formState: ActionState,
@@ -26,7 +26,7 @@ export async function createApp(
   const { session } = await getCurrentUser();
 
   try {
-    if (!hasServerPermission("apps", "apps-create")) {
+    if (!(await hasServerPermission("apps", "apps-create"))) {
       return toActionState(
         "You don't have permission to perform this action",
         "ERROR",

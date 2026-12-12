@@ -1,16 +1,22 @@
 "use server";
 
 import { APIError } from "better-auth/api";
-import { db } from "@/db";
-import { z, flattenError } from "zod";
 import { revalidatePath } from "next/cache";
 import { headers as head } from "next/headers";
+import { flattenError, z } from "zod";
+import { db } from "@/db";
 import { auth } from "@/lib/auth";
-import { requireModerator, type ErrorTypes } from "@/lib/user/user.actions";
 import {
   createCommentSchema,
   createFeedbackSchema,
 } from "@/lib/feedback/feedback.schema";
+import { hasServerPermission } from "@/lib/permissions/permissions.actions";
+import { type ErrorTypes, requireModerator } from "@/lib/user/user.actions";
+import type { FormState } from "@/lib/user/user.types";
+import { getUserIdByEmail } from "@/lib/user/user.utils";
+import { slugify } from "@/lib/utils";
+import { getAppBySlug } from "../app/app.utils";
+import type { ActionState } from "./feedback.types";
 import {
   cleanupOrphanCommentParents,
   getFeedbackTitleByCommentId,
@@ -18,12 +24,6 @@ import {
   toAction,
   toActionState,
 } from "./feedback.utils";
-import type { ActionState } from "./feedback.types";
-import type { FormState } from "@/lib/user/user.types";
-import { slugify } from "@/lib/utils";
-import { hasServerPermission } from "@/lib/permissions/permissions.actions";
-import { getUserIdByEmail } from "@/lib/user/user.utils";
-import { getAppBySlug } from "../app/app.utils";
 
 export async function createFeedback(
   formState: FormState,
@@ -73,7 +73,7 @@ export async function createFeedback(
       };
     }
 
-    if (!hasServerPermission("comments", "create-comment")) {
+    if (!(await hasServerPermission("comments", "create-comment"))) {
       throw new APIError("NOT_ACCEPTABLE", {
         message: "You don't have permission to perform this action",
       });
@@ -166,6 +166,9 @@ export async function addComment(
       },
     });
     console.log("feedback Comment: ", comment);
+
+    revalidatePath(`/dashboard/feedbacks/${slugify(slug)}`);
+    // redirect("/dashboard");
   } catch (error) {
     if (error instanceof APIError) {
       console.log(error.message, error.body?.code);
@@ -179,9 +182,6 @@ export async function addComment(
     }
     throw error;
   }
-
-  revalidatePath(`/dashboard/feedbacks/${slugify(slug)}`);
-  // redirect("/dashboard");
 
   return toActionState("Comment created successfully!", "SUCCESS");
 }
@@ -294,7 +294,7 @@ export async function deleteComment(
   const slug = (await getFeedbackTitleByCommentId(commentId)) ?? "";
 
   const moderator = await requireModerator();
-  if (!moderator) return toActionState("Modérateur introuvable", "ERROR");
+  // if (!moderator) return toActionState("Modérateur introuvable", "ERROR");
   try {
     await db.moderationLog.create({
       data: {

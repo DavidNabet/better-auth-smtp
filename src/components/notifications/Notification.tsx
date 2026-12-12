@@ -1,22 +1,32 @@
 "use client";
 import {
+  formatRelativeTime,
   InboxButton,
+  InboxNotification,
   InboxPanel,
   useInbox,
-  InboxNotification,
-  formatRelativeTime,
+  useSeenOnView,
 } from "@byo-oss/notifications/react";
-import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth/auth.client";
-import { cn, getInitials } from "@/lib/utils";
 import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "../ui/drawer";
+  Bell,
+  Check,
+  CheckCheck,
+  LucideProps,
+  MessageSquare,
+  MoreVertical,
+  RefreshCw,
+  X,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ForwardRefExoticComponent, RefAttributes, use, useState } from "react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Empty, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import {
   Select,
@@ -25,30 +35,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
-import { ForwardRefExoticComponent, useState, RefAttributes, use } from "react";
-import { Button } from "../ui/button";
-import {
-  Bell,
-  Check,
-  CheckCheck,
-  LucideProps,
-  MessageSquare,
-  MoreVertical,
-  X,
-  RefreshCw,
-} from "lucide-react";
-import { Card, CardContent } from "../ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "../ui/badge";
 import { Session } from "@/lib/auth";
+import { authClient } from "@/lib/auth/auth.client";
+import { cn, getInitials } from "@/lib/utils";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Card, CardContent } from "../ui/card";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from "../ui/drawer";
 
 function getNotificationIcon(type: string) {
   switch (type) {
@@ -66,17 +67,17 @@ interface NotificationProps {
 }
 
 export default function Notification({ userNotify }: NotificationProps) {
-  const router = useRouter();
+  // const router = useRouter();
   const {
     filter,
     markRead,
+    markSeen,
     markAllRead,
-    loadMore,
-    isLoading,
     notifications,
     refresh,
     unreadCount,
   } = useInbox(authClient);
+  const seenRef = useSeenOnView(markSeen);
   const [openDrawer, setOpenDrawer] = useState(false);
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -97,9 +98,15 @@ export default function Notification({ userNotify }: NotificationProps) {
           aria-label="Notifications"
           type="button"
           variant="ghost"
+          className="relative"
           size="icon-sm"
         >
           <Bell className="size-4 text-primary" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
         </Button>
       </DrawerTrigger>
       <DrawerContent>
@@ -199,7 +206,12 @@ export default function Notification({ userNotify }: NotificationProps) {
                   const isLast = index === notifications.length - 1;
 
                   return (
-                    <div key={notification.id}>
+                    <div
+                      key={notification.id}
+                      ref={
+                        notification.read ? undefined : seenRef(notification.id)
+                      }
+                    >
                       <NotificationCard
                         notification={notification}
                         isFirst={isFirst}
@@ -262,7 +274,7 @@ function NotificationCard({
       >
         {notification.userId ? (
           <Avatar>
-            <AvatarImage alt={user?.name} src={user?.image!} />
+            <AvatarImage alt={user?.name} src={user!.image!} />
             <AvatarFallback>{getInitials(user?.name)}</AvatarFallback>
           </Avatar>
         ) : (
@@ -272,6 +284,9 @@ function NotificationCard({
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1">
           <span className="font-medium">{notification.title}</span>
+          {notification.body && (
+            <p className="font-base text-sm">{notification.body}</p>
+          )}
           {!notification.read && (
             <div className="size-2 shrink-0 rounded-full bg-teal-600" />
           )}

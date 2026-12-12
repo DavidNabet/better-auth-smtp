@@ -1,5 +1,5 @@
 import { createAccessControl } from "better-auth/plugins/access";
-import { defaultStatements, adminAc } from "better-auth/plugins/admin/access";
+import { adminAc, defaultStatements } from "better-auth/plugins/admin/access";
 
 const statements = {
   ...defaultStatements,
@@ -39,4 +39,5 @@ const SUPER_ADMIN = ac.newRole({
   comments: ["create-comment", "toggle-hide", "delete-comment"],
   apps: ["apps-create", "apps-update", "apps-list", "apps-delete"],
 });
-export { ac, statements, USER, MEMBER, ADMIN, OWNER, SUPER_ADMIN };
+
+export { ADMIN, ac, MEMBER, OWNER, SUPER_ADMIN, statements, USER };

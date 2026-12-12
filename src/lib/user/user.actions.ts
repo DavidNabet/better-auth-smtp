@@ -1,26 +1,26 @@
 "use server";
 
-import { authServer } from "@/lib/auth/auth.client";
-import { auth } from "@/lib/auth";
-import {
-  updatePasswordSchema,
-  updateProfileSchema,
-  updateUserSchema,
-  UpdateUserSchema,
-} from "@/lib/user/user.schema";
-import { z, flattenError } from "zod";
+import { Role } from "@prisma/client";
+import { User } from "better-auth";
 import { APIError } from "better-auth/api";
 import { revalidatePath } from "next/cache";
 import { headers as head } from "next/headers";
-import { Role } from "@prisma/client";
+import { flattenError, z } from "zod";
 import { db } from "@/db";
-import { uploadFile } from "@/lib/upload";
-import { User } from "better-auth";
-import type { FormState } from "./user.types";
-import { getCurrentUser, getUserById } from "@/lib/user/user.utils";
+import { auth } from "@/lib/auth";
+import { authServer } from "@/lib/auth/auth.client";
 import type { ActionState } from "@/lib/feedback/feedback.types";
 import { toAction, toActionState } from "@/lib/feedback/feedback.utils";
+import { uploadFile } from "@/lib/upload";
+import {
+  UpdateUserSchema,
+  updatePasswordSchema,
+  updateProfileSchema,
+  updateUserSchema,
+} from "@/lib/user/user.schema";
+import { getCurrentUser, getUserById } from "@/lib/user/user.utils";
 import { hasServerPermission } from "../permissions/permissions.actions";
+import type { FormState } from "./user.types";
 
 export type ErrorTypes = keyof typeof authServer.$ERROR_CODES;
 
@@ -477,12 +477,16 @@ export async function updateUserPassword(
 export async function requireModerator() {
   const { user: userSession } = await getCurrentUser();
 
-  const user = await db.user.findUnique({
+  await db.user.findUnique({
     where: { id: userSession.id },
     select: { role: true },
   });
 
-  if (!user || (user.role !== "ADMIN" && user.role !== "MEMBER")) {
+  // if (!user || (user.role !== "ADMIN" && user.role !== "MEMBER")) {
+  //   throw new Error("Access denied");
+  // }
+
+  if (!(await hasServerPermission("topics", "create-topic"))) {
     throw new Error("Access denied");
   }
 

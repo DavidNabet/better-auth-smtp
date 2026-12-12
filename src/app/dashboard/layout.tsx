@@ -1,6 +1,6 @@
 import { Metadata } from "next";
+import Breadcrumbs from "@/app/_components/Breadcrumb";
 import Navbar from "@/app/_components/Navbar";
-import Breadcrumbs from "../_components/Breadcrumb";
 import { Switcher } from "@/components/organizations/Switcher";
 
 export const metadata: Metadata = {

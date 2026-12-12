@@ -1,9 +1,9 @@
-import { formatRelativeTime } from "@/lib/utils";
-import * as DpMenu from "../ui/dropdown-menu";
-import { Folder, MoreVertical, Trash2 } from "lucide-react";
 import { App } from "@prisma/client";
-import { Button } from "../ui/button";
+import { Folder, MoreVertical, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { formatRelativeTime } from "@/lib/utils";
+import { Button } from "../ui/button";
+import * as DpMenu from "../ui/dropdown-menu";
 
 export default function AppRow({ app }: { app: App }) {
   return (

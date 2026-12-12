@@ -1,13 +1,18 @@
 "use client";
 
+import { App } from "@prisma/client";
+import { ArrowRightIcon, Loader2 } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
 import {
   Fragment,
+  useActionState,
   useEffect,
   useId,
-  useState,
-  useActionState,
   useRef,
+  useState,
 } from "react";
+import { ErrorMessages } from "@/app/_components/ErrorMessages";
+import LoadingIcon from "@/app/_components/LoadingIcon";
 import {
   createToastCallbacks,
   withCallbacks,
@@ -20,14 +25,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import * as C from "@/components/ui/combobox";
-import { ArrowRightIcon, Loader2 } from "lucide-react";
-import { App } from "@prisma/client";
-import LoadingIcon from "@/app/_components/LoadingIcon";
-import { useRouter, useParams } from "next/navigation";
+import { Label } from "@/components/ui/label";
 import { setTeamToApp } from "@/lib/organization/organization.action";
-import { ErrorMessages } from "@/app/_components/ErrorMessages";
 
 export default function ChooseApp({
   organizationId,
@@ -37,7 +37,7 @@ export default function ChooseApp({
   const router = useRouter();
   const params = useParams();
   const [appli, setAppli] = useState<App[]>([]);
-  const [checked, setChecked] = useState<boolean>(false);
+  // const [checked, setChecked] = useState<boolean>(false);
   const formRef = useRef<HTMLFormElement>(null);
   const anchor = C.useComboboxAnchor();
   const id = useId();
@@ -113,7 +113,7 @@ export default function ChooseApp({
                       <C.ComboboxValue>
                         {(values) => (
                           <>
-                            {values.map((item: any) => (
+                            {values.map((item: string) => (
                               <C.ComboboxChip key={item}>{item}</C.ComboboxChip>
                             ))}
                           </>

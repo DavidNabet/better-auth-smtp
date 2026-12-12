@@ -7,7 +7,9 @@ import { Suspense } from "react";
 import LoadingIcon from "@/app/_components/LoadingIcon";
 import Wrapper from "@/app/_components/Wrapper";
 import TeamActivityFeed from "@/components/organizations/Activity";
-import MemberListSection from "@/components/organizations/MemberListSection";
+import MemberList, {
+  MemberHeader,
+} from "@/components/organizations/MemberList";
 import { auth } from "@/lib/auth";
 import { getNotificationByOrgId } from "@/lib/notification/notification.utils";
 import {
@@ -54,9 +56,9 @@ export default async function TeamDetails(
     getNotificationByOrgId(orgId),
   ]);
 
-  console.log("Notifications: ", notifications.length);
+  const getTeamMembers = getCachedTeamMembers(team?.id ?? "");
 
-  const teamMembers = await getCachedTeamMembers({
+  const teamMembers = await getTeamMembers({
     tenantId: currentUser.id,
     teamId: team?.id ?? "",
     cursor: null,
@@ -72,11 +74,18 @@ export default async function TeamDetails(
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-8">
         <div className="space-y-4 lg:col-span-2">
           <Suspense fallback={<LoadingIcon />}>
-            <MemberListSection
-              teamId={team.id!}
-              currentUserId={currentUser.id}
-              members={teamMembers.members}
-            />
+            <MemberHeader
+              title="Tous nos membres"
+              description="Membre inscrits dans l'équipe"
+            >
+              <MemberList
+                teamId={team.id!}
+                currentUserId={currentUser.id}
+                currentUserRole={currentUser.members[0].role}
+                members={teamMembers.members}
+                isTeamMember={true}
+              />
+            </MemberHeader>
           </Suspense>
         </div>
 

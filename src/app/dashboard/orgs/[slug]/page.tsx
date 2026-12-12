@@ -1,12 +1,13 @@
-import { unstable_cache } from "next/cache";
 import dynamic from "next/dynamic";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Metadata } from "next/types";
 import { Suspense } from "react";
 import LoadingIcon from "@/app/_components/LoadingIcon";
 import Wrapper from "@/app/_components/Wrapper";
 import AppsList from "@/components/apps/AppsList";
-import MemberListTrigger from "@/components/organizations/MemberListTrigger";
+import MemberList, {
+  MemberHeader,
+} from "@/components/organizations/MemberList";
 import Teams from "@/components/organizations/Teams";
 import { getAppsByOrgSlug } from "@/lib/app/app.utils";
 import {
@@ -37,13 +38,15 @@ export default async function OrganizationPage(
     (m) => m.userId === currentUser.id,
   );
 
-  if (!organization) return notFound();
+  if (!organization) notFound();
 
   if (!isMember) {
-    return <div className="container py-12 text-center">Accès refusé</div>;
+    redirect("/dashboard");
   }
 
-  const orgMembers = await getCachedMembers({
+  const getMembers = getCachedMembers(organization!.id);
+
+  const orgMembers = await getMembers({
     orgId: organization!.id,
     cursor: null,
     limit: 50,
@@ -62,11 +65,21 @@ export default async function OrganizationPage(
       </Suspense>
       <div className="grid gap-4 sm:grid-cols-2">
         <Suspense fallback={<LoadingIcon />}>
-          <MemberListTrigger
-            teamId={organization!.id}
-            currentUserId={currentUser.id}
-            members={orgMembers.members}
-          />
+          <MemberHeader
+            title="Tous les membres"
+            description="Membres inscrits dans l'organisation"
+          >
+            <MemberList
+              teamId={organization!.id}
+              currentUserId={currentUser.id}
+              currentUserRole={
+                organization.members.find((m) => m.userId === currentUser.id)
+                  ?.role ?? "member"
+              }
+              members={orgMembers.members}
+              isTeamMember={false}
+            />
+          </MemberHeader>
         </Suspense>
         <Suspense fallback={<LoadingIcon />}>
           <TeamInvitations organizationId={organization!.id} />

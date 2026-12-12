@@ -258,14 +258,14 @@ export default function TeamInvitations({
               accepted, {canceledInvitations.length} cancelled
             </CardDescription>
           </div>
-          {/* <Button
+          <Button
             variant="outline"
             type="button"
             size="icon"
             onClick={refreshInvitations}
           >
             <RefreshCw className="size-4" />
-          </Button> */}
+          </Button>
           <InviteDialog title="Create Invitation" btnText="Invite Member">
             {organizationId && (
               <CreateInvitation
@@ -458,7 +458,6 @@ export function CreateInvitation({
   const formRef = useRef<HTMLFormElement>(null);
   const formMemberRef = useRef<HTMLFormElement>(null);
   const [users, setUsers] = useState<User[]>([]);
-
   const useInviteMember = () => {
     const toastCallbacks = createToastCallbacks({
       loading: "Envoyer une invitation...",

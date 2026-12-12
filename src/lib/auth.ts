@@ -1,4 +1,4 @@
-import { inbox } from "@byo-oss/notifications";
+import { deleteMemberData, inbox } from "@byo-oss/notifications";
 import { Role } from "@prisma/client";
 import { betterAuth, logger } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -25,7 +25,7 @@ import {
   member,
   owner,
 } from "./organization/organization.service";
-import { getUserById } from "./user/user.utils";
+import { getUserById, getUserIdByEmail } from "./user/user.utils";
 import { isAdminEmail, parseAdminUserIds } from "./utils";
 
 export const auth = betterAuth({
@@ -268,46 +268,34 @@ export const auth = betterAuth({
       organizationHooks: {
         // FIX: L'utilisateur doit d'abord créer un compte puis accepter l'invitation envoyé par mail
         // path: api/accept-invitation/:invitationId
-        beforeAcceptInvitation: async ({ invitation, organization, user }) => {
-          console.log(`Adding ${invitation.email} to ${organization.name}`);
-          const inviter = await getUserById(invitation.inviterId);
-          const { notifications } = await auth.api.notify({
-            body: {
-              userId: user.id,
-              type: "before_accept.invitation",
-              title:
-                `${inviter?.email} vous a invité à rejoindre l'organisation ${organization.name}` ||
-                `Vous êtes invité à rejoindre l'organisation ${organization.name}`,
-              href: `/dashboard/orgs/${organization.slug}`,
-            },
-          });
-          if (notifications?.[0]?.id) {
-            await db.notification.update({
-              where: { id: notifications[0].id },
-              data: { organizationId: organization.id },
-            });
-          }
-        },
-        afterAcceptInvitation: async ({
-          invitation,
-          organization,
-          user,
-          member,
-        }) => {
+        // beforeAcceptInvitation: async ({ invitation, organization, user }) => {
+        //   console.log(`Adding ${invitation.email} to ${organization.name}`);
+        //   const inviter = await getUserById(invitation.inviterId);
+        //   const { notifications } = await auth.api.notify({
+        //     body: {
+        //       userId: user.id,
+        //       type: "before_accept.invitation",
+        //       title:
+        //         `${inviter?.email} vous a invité à rejoindre l'organisation ${organization.name}` ||
+        //         `Vous êtes invité à rejoindre l'organisation ${organization.name}`,
+        //       href: `/dashboard/orgs/${organization.slug}`,
+        //     },
+        //   });
+        //   if (notifications?.[0]?.id) {
+        //     await db.notification.update({
+        //       where: { id: notifications[0].id },
+        //       data: { organizationId: organization.id },
+        //     });
+        //   }
+        // },
+        afterAcceptInvitation: async ({ invitation, organization, user }) => {
           console.info("after Accept Invitation: ", user.email);
           const inviter = await getUserById(invitation.inviterId);
           if (user?.role === Role.USER) {
-            await auth.api.adminUpdateUser({
-              body: {
-                userId: user.id,
-                data: { role: Role.MEMBER },
-              },
-              headers: await headers(),
-            });
-            // const data = await (
-            //   await auth.$context
-            // ).internalAdapter.updateUser(user.id, { role: Role.MEMBER });
-            // console.log("changing role...", data?.role);
+            const data = await (
+              await auth.$context
+            ).internalAdapter.updateUser(user.id, { role: Role.MEMBER });
+            console.log("changing role...", data?.role);
             // await db.user.update({
             //   where: { id: user.id },
             //   data: {
@@ -410,6 +398,32 @@ export const auth = betterAuth({
             }
           }, 2000);
         },
+        afterRemoveMember: async ({ organization, user, member }) => {
+          console.info(
+            `✅ afterRemoveMember: ${user.email} remove you from ${organization.id}`,
+          );
+          const { notifications } = await auth.api.notify({
+            body: {
+              userId: user.id,
+              type: "member_left",
+              title: `L'organisateur vous a retiré de l'organization ${organization.slug}`,
+              href: `/dashboard/`,
+            },
+          });
+          setTimeout(async () => {
+            if (notifications?.[0]?.id) {
+              await db.notification.update({
+                where: { id: notifications[0].id },
+                data: { organizationId: organization.id },
+              });
+            }
+          }, 2000);
+
+          // await deleteMemberData(auth, {
+          //   userId: user.id,
+          //   organizationId: organization.id,
+          // });
+        },
         afterUpdateMemberRole: async ({
           member,
           previousRole,
@@ -491,6 +505,7 @@ export const auth = betterAuth({
         // data.role
         const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL}/api/accept-invitation/${data.id}`;
         console.info("Invitation Email: ", data.email);
+        const userId = await getUserIdByEmail(data.email);
 
         await sendInviteEmail(
           data.email,
@@ -499,6 +514,22 @@ export const auth = betterAuth({
           data.organization.name,
           inviteLink,
         );
+        const { notifications } = await auth.api.notify({
+          body: {
+            userId: userId ?? "",
+            type: "receive_mail",
+            title: `L'admin de l'organisation ${data.organization.name} vous a invité à le rejoindre`,
+            body: "Vérifiez votre boîte email !!",
+          },
+        });
+        setTimeout(async () => {
+          if (notifications?.[0]?.id) {
+            await db.notification.update({
+              where: { id: notifications[0].id },
+              data: { organizationId: data.organization.id },
+            });
+          }
+        }, 2000);
       },
       teams: {
         enabled: true,
